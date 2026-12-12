@@ -1,0 +1,30 @@
+[package]
+name = "ecc-benchmarks"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+solidus416 = { path = "../crates/solidus416" }
+solidus416-asm = { path = "../crates/solidus416-asm", features = ["std"], optional = true }
+solidus416-ifma = { path = "../crates/solidus416-ifma", features = ["std"] }
+liquidus416 = { path = "../crates/liquidus416" }
+curve25519-dalek = "5.1.0"
+x25519-dalek = { version = "3.0.0", features = ["static_secrets"] }
+ed25519-dalek = { version = "3.0.0", features = ["batch"] }
+p384 = { version = "0.14.0", features = ["ecdh", "ecdsa"] }
+p521 = { version = "0.14.1", features = ["ecdh", "ecdsa"] }
+ed448-goldilocks = "0.14.0-pre.15"
+aws-lc-rs = "1.20.0"
+libc = "0.2"
+
+[features]
+solidus-asm = ["solidus416/asm", "dep:solidus416-asm"]
+solidus-ifma = ["solidus416/ifma"]
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(curve25519_dalek_backend, values("serial"))'] }
+
+[profile.release]
+codegen-units = 1
+lto = "thin"

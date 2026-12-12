@@ -1,0 +1,16 @@
+name = "solidus416_math"
+version = "0.1.0"
+defaultTargets = ["Solidus416Math"]
+
+[[lean_lib]]
+name = "Solidus416Math"
+roots = [
+  "Solidus416Math",
+  "Solidus416Math.PrimeP",
+  "Solidus416Math.PrimeN",
+  "Solidus416Math.Edwards",
+  "Solidus416Math.Montgomery",
+  "Solidus416Math.Decaf",
+  "Solidus416Math.Liquidus416",
+  "Solidus416Math.Shake256",
+]

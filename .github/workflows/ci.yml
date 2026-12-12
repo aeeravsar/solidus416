@@ -1,0 +1,134 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install system tools (objdump, Valgrind, GCC)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends \
+            binutils gcc libc6-dev valgrind
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+
+      - name: Check workspace formatting
+        run: cargo fmt --check
+
+      - name: Check locked workspace without default features
+        run: cargo check --workspace --locked --no-default-features
+
+      - name: Check single-feature IFMA and ASM builds
+        run: |
+          cargo clippy --locked -p solidus416 --features ifma --all-targets -- -D warnings
+          cargo clippy --locked -p solidus416 --features asm --all-targets -- -D warnings
+          cargo test --locked -p solidus416 --features ifma
+          cargo test --locked -p solidus416 --features asm
+
+      - name: Check compile-time IFMA and ASM selection without std
+        run: |
+          RUSTFLAGS="-C target-feature=+avx512ifma,+avx512vl" cargo check --locked -p solidus416-ifma --no-default-features
+          RUSTFLAGS="-C target-feature=+bmi2,+adx,+avx2" cargo check --locked -p solidus416-asm --no-default-features
+
+      - name: Check standalone Rust benchmark harness
+        run: |
+          cargo check --manifest-path benchmarks/Cargo.toml --locked
+          cargo check --manifest-path benchmarks/Cargo.toml --locked --features solidus-asm
+          cargo check --manifest-path benchmarks/Cargo.toml --locked --features solidus-ifma
+
+      - name: Check crates.io package manifests
+        run: |
+          cargo package --locked -p solidus416-asm
+          cargo package --locked -p solidus416-ifma
+          cargo package --locked -p liquidus416
+          cargo package --list -p solidus416 >/dev/null
+
+      - name: Install Elan and Lean 4
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh \
+            | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+
+      - name: Run Rust, standalone Lean 4, and specification vector verification
+        run: ./scripts/verify.sh --rust
+
+      - name: Audit x86-64 constant-time codegen and AVX-512 IFMA opcodes
+        run: ./scripts/audit-ct.sh
+
+      - name: Run Valgrind Memcheck constant-time taint audit
+        run: ./scripts/audit-ctgrind.sh
+
+  safecurves-certs:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Python and install cypari
+        run: python3 -m pip install --user --break-system-packages cypari==2.5.7
+
+      - name: Verify SafeCurves ECPP certificates and reference vectors
+        run: |
+          tmp="$(mktemp -d)"
+          python3 scripts/certify_safecurves.py --verify spec/solidus416_cert.json
+          python3 scripts/certify_safecurves.py --verify spec/liquidus416_cert.json
+          python3 scripts/verify_solidus.py --input spec/solidus416_cert.json \
+            --out-vectors "$tmp/solidus_vectors.json"
+          python3 scripts/verify_liquidus.py --input spec/liquidus416_cert.json \
+            --out-vectors "$tmp/liquidus_vectors.json"
+          diff -u spec/solidus416_test_vectors.json "$tmp/solidus_vectors.json"
+          diff -u spec/liquidus416_test_vectors.json "$tmp/liquidus_vectors.json"
+
+  msrv:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Rust 1.89.0
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: '1.89.0'
+
+      - name: Test workspace on minimum supported Rust version
+        run: cargo test --workspace --locked --all-features
+
+  lean-rust-proofs:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Download pinned upstream Aeneas and Charon release
+        run: |
+          AENEAS_TAG="nightly-2026.12.06-7d2dc39"
+          AENEAS_SHA256="c9f6cd72aa7c83dee711df34cea76002f34b03729bc60b7f74166725226c6225"
+          curl -fsSL "https://github.com/AeneasVerif/aeneas/releases/download/${AENEAS_TAG}/aeneas-linux-x86_64.tar.gz" \
+            -o "$RUNNER_TEMP/aeneas.tar.gz"
+          echo "${AENEAS_SHA256}  $RUNNER_TEMP/aeneas.tar.gz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/aeneas"
+          tar -xzf "$RUNNER_TEMP/aeneas.tar.gz" -C "$RUNNER_TEMP/aeneas"
+
+      - name: Install Charon-compatible Rust nightly
+        run: |
+          channel="$(awk -F'"' '/^channel =/ { print $2; exit }' "$RUNNER_TEMP/aeneas/rust-toolchain")"
+          rustup toolchain install "$channel" --profile minimal --component rustc-dev --no-self-update
+
+      - name: Install Elan and Lean 4
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh \
+            | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+
+      - name: Re-extract Rust MIR and verify all Lean 4 proofs and axioms
+        env:
+          AENEAS_BIN: ${{ runner.temp }}/aeneas
+        run: ./scripts/verify.sh --aeneas --require-extraction

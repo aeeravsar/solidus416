@@ -1,0 +1,30 @@
+[package]
+name = "solidus416"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.89"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/aeeravsar/solidus416"
+readme = "README.md"
+description = "Solidus416 with X416, Decaf prime-order group, and SolSig416 signatures"
+categories = ["cryptography", "no-std"]
+keywords = ["solidus416", "x416", "schnorr", "decaf"]
+exclude = ["tests/vectors.rs", "tests/vectors/"]
+
+[features]
+default = []
+std = ["solidus416-ifma?/std", "solidus416-asm?/std"]
+ifma = ["dep:solidus416-ifma", "std"]
+asm = ["dep:solidus416-asm", "std"]
+
+[dependencies]
+solidus416-ifma = { version = "0.1.0", path = "../solidus416-ifma", optional = true }
+solidus416-asm = { version = "0.1.0", path = "../solidus416-asm", optional = true }
+subtle = { version = "2.6", default-features = false, features = ["core_hint_black_box"] }
+zeroize = { version = "1.8", default-features = false, features = ["derive"] }
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }

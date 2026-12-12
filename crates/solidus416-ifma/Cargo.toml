@@ -1,0 +1,23 @@
+[package]
+name = "solidus416-ifma"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.89"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/aeeravsar/solidus416"
+readme = "README.md"
+description = "AVX-512 IFMA field and curve arithmetic for Solidus416"
+categories = ["cryptography", "no-std"]
+keywords = ["solidus416", "x416", "avx512", "ifma"]
+exclude = ["tests/spec_vectors.rs"]
+
+[features]
+default = []
+std = []
+
+[dependencies]
+subtle = { version = "2.6", default-features = false, features = ["core_hint_black_box"] }
+zeroize = { version = "1.8", default-features = false }
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }

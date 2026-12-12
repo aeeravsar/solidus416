@@ -1,0 +1,4 @@
+[workspace]
+members = ["crates/solidus416", "crates/liquidus416", "crates/solidus416-ifma", "crates/solidus416-asm"]
+exclude = ["benchmarks"]
+resolver = "3"

@@ -1,0 +1,7 @@
+target/
+.cache/
+.lake/
+.ruff_cache/
+__pycache__/
+*.pyc
+benchmarks_report.json
